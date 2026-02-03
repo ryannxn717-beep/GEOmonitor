@@ -1,0 +1,84 @@
+// Prisma schema for GeoMonitor
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  name          String?
+  company       String?
+  plan          String    @default("FREE")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  brands        Brand[]
+  monitoringTasks MonitoringTask[]
+
+  @@map("users")
+}
+
+model Brand {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  name        String
+  description String
+  keywords    String    @default("[]") // JSON string
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  competitors Competitor[]
+  monitoringTasks MonitoringTask[]
+
+  @@map("brands")
+}
+
+model Competitor {
+  id        String   @id @default(uuid())
+  brandId   String   @map("brand_id")
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  brand     Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@map("competitors")
+}
+
+model MonitoringTask {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  brandId        String   @map("brand_id")
+  aiModel        String   @map("ai_model")
+  promptTemplate String   @map("prompt_template")
+  status         String   @default("PENDING") // PENDING, RUNNING, COMPLETED, FAILED
+  createdAt      DateTime @default(now()) @map("created_at")
+  completedAt    DateTime? @map("completed_at")
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brand          Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  results        MonitoringResult[]
+
+  @@map("monitoring_tasks")
+}
+
+model MonitoringResult {
+  id              String   @id @default(uuid())
+  taskId          String   @map("task_id")
+  mentioned       Boolean
+  mentionPosition Int?     @map("mention_position")
+  content         String
+  sentiment       String?  // POSITIVE, NEUTRAL, NEGATIVE
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  task            MonitoringTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("monitoring_results")
+}
